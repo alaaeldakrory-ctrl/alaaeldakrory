@@ -1,0 +1,7 @@
+{
+  "name": "Ramadan Spirit - Activity & Journaling App",
+  "description": "A spiritual companion for the holy month, offering personalized activity suggestions and AI-powered journaling to track your spiritual progress.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
