@@ -49,18 +49,18 @@ const Dashboard: React.FC<DashboardProps> = ({ journals, onNavigate, lang }) => 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       {/* Header Welcome Card */}
-      <section className="bg-white p-6 rounded-3xl shadow-sm border border-emerald-50">
-        <h2 className="text-2xl font-bold text-emerald-900 mb-2 font-arabic">{t.welcome}</h2>
-        <p className="text-emerald-600 text-sm md:text-base font-arabic">{t.hadith}</p>
+      <section className="bg-gray-900 p-6 rounded-3xl shadow-sm border border-gray-700">
+        <h2 className="text-2xl font-bold text-emerald-300 mb-2 font-arabic">{t.welcome}</h2>
+        <p className="text-emerald-400 text-sm md:text-base font-arabic">{t.hadith}</p>
       </section>
 
       {/* Date & Countdown Section (Replacing Calendar) */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Hijri Date Display */}
-        <div className="bg-emerald-50 p-6 rounded-[2.5rem] border border-emerald-100 flex items-center justify-between shadow-sm overflow-hidden relative">
+        <div className="bg-gray-800 p-6 rounded-[2.5rem] border border-gray-700 flex items-center justify-between shadow-sm overflow-hidden relative">
           <div className="relative z-10">
             <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest block mb-1">{t.todayIs}</span>
-            <h3 className="text-2xl font-bold text-emerald-900 font-arabic leading-tight">
+            <h3 className="text-2xl font-bold text-emerald-300 font-arabic leading-tight">
               {hijriDate}
             </h3>
           </div>
@@ -94,23 +94,23 @@ const Dashboard: React.FC<DashboardProps> = ({ journals, onNavigate, lang }) => 
 
       {/* Stats and Charts */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-[#fbbf24] text-emerald-900 p-6 rounded-[2.5rem] shadow-xl flex flex-col justify-between border border-amber-300">
+        <div className="bg-gray-900 text-white p-6 rounded-[2.5rem] shadow-xl flex flex-col justify-between border border-gray-700">
           <div>
-            <p className="text-emerald-800 text-[10px] uppercase tracking-wider mb-1 font-bold">{t.totalPoints}</p>
-            <h3 className="text-5xl font-black">
+            <p className="text-gray-400 text-[10px] uppercase tracking-wider mb-1 font-bold">{t.totalPoints}</p>
+            <h3 className="text-5xl font-black text-[#fbbf24]">
               {journals.reduce((acc, curr) => acc + curr.points, 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
             </h3>
           </div>
           <button 
             onClick={() => onNavigate('journal')}
-            className="mt-6 bg-emerald-900 text-white px-6 py-4 rounded-2xl font-bold hover:bg-emerald-800 transition-all flex items-center justify-center space-x-2 shadow-lg"
+            className="mt-6 bg-[#fbbf24] text-emerald-900 px-6 py-4 rounded-2xl font-bold hover:bg-amber-400 transition-all flex items-center justify-center space-x-2 shadow-lg"
           >
             <span>✍️ {t.journalToday}</span>
           </button>
         </div>
 
-        <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-emerald-50">
-          <h3 className="text-sm font-bold text-emerald-800 mb-4 flex items-center gap-2">
+        <div className="bg-gray-900 p-6 rounded-[2.5rem] shadow-sm border border-gray-700">
+          <h3 className="text-sm font-bold text-gray-300 mb-4 flex items-center gap-2">
              <span className="w-1.5 h-1.5 bg-amber-400 rounded-full"></span>
              {t.recentScore}
           </h3>
@@ -118,18 +118,18 @@ const Dashboard: React.FC<DashboardProps> = ({ journals, onNavigate, lang }) => 
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0fdf4" />
-                  <XAxis dataKey="date" tick={{fontSize: 10}} stroke="#065f46" reversed={lang === 'ar'} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255, 255, 255, 0.1)" />
+                  <XAxis dataKey="date" tick={{fontSize: 10, fill: '#A0AEC0'}} stroke="#4A5568" reversed={lang === 'ar'} />
                   <YAxis domain={[0, 100]} hide orientation={lang === 'ar' ? 'right' : 'left'} />
                   <Tooltip 
-                    contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', textAlign: lang === 'ar' ? 'right' : 'left' }}
-                    itemStyle={{ color: '#065f46', fontWeight: 'bold' }}
+                    contentStyle={{ borderRadius: '16px', border: 'none', background: '#2D3748', color: '#E2E8F0', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', textAlign: lang === 'ar' ? 'right' : 'left' }}
+                    itemStyle={{ color: '#fbbf24', fontWeight: 'bold' }}
                   />
-                  <Line type="monotone" dataKey="points" stroke="#fbbf24" strokeWidth={4} dot={{ r: 5, fill: '#fbbf24', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 8 }} />
+                  <Line type="monotone" dataKey="points" stroke="#fbbf24" strokeWidth={4} dot={{ r: 5, fill: '#fbbf24', strokeWidth: 2, stroke: '#2D3748' }} activeDot={{ r: 8 }} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex flex-col items-center justify-center text-gray-300">
+              <div className="h-full flex flex-col items-center justify-center text-gray-500">
                 <p className="text-4xl mb-2">📈</p>
                 <p className="text-xs font-bold uppercase tracking-widest">{lang === 'ar' ? 'لا توجد بيانات' : 'No Data'}</p>
               </div>
@@ -140,39 +140,39 @@ const Dashboard: React.FC<DashboardProps> = ({ journals, onNavigate, lang }) => 
 
       <section>
         <div className="flex justify-between items-center mb-4 px-2">
-          <h3 className="text-xl font-bold text-emerald-900 font-arabic">{t.latestReflection}</h3>
+          <h3 className="text-xl font-bold text-gray-200 font-arabic">{t.latestReflection}</h3>
           {journals.length > 0 && (
-            <button onClick={() => onNavigate('history')} className="text-emerald-600 text-xs font-bold hover:underline uppercase tracking-widest">{t.viewHistory}</button>
+            <button onClick={() => onNavigate('history')} className="text-emerald-400 text-xs font-bold hover:underline uppercase tracking-widest">{t.viewHistory}</button>
           )}
         </div>
         
         {latestJournal ? (
-          <div className="bg-white p-6 rounded-3xl border border-emerald-50 shadow-sm relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-50 rounded-full -mr-12 -mt-12 transition-transform group-hover:scale-110"></div>
+          <div className="bg-gray-900 p-6 rounded-3xl border border-gray-700 shadow-sm relative overflow-hidden group">
+            <div className="absolute top-0 right-0 w-24 h-24 bg-gray-800 rounded-full -mr-12 -mt-12 transition-transform group-hover:scale-110"></div>
             <div className="relative z-10">
               <div className="flex justify-between items-start mb-3">
                 <span className="text-xs font-bold text-emerald-500 uppercase tracking-wider">
                   {t.dayOfRamadan.replace('{day}', latestJournal.ramadanDay.toString())}
                 </span>
-                <span className="px-3 py-1 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full border border-amber-200">{latestJournal.mood}</span>
+                <span className="px-3 py-1 bg-amber-200 text-amber-800 text-[10px] font-bold rounded-full border border-amber-300">{latestJournal.mood}</span>
               </div>
-              <p className="text-gray-700 line-clamp-3 mb-4 italic font-arabic text-lg leading-relaxed">"{latestJournal.content}"</p>
-              <div className="pt-4 border-t border-emerald-50 text-emerald-800 text-sm italic font-arabic">
+              <p className="text-gray-300 line-clamp-3 mb-4 italic font-arabic text-lg leading-relaxed">"{latestJournal.content}"</p>
+              <div className="pt-4 border-t border-gray-700 text-gray-400 text-sm italic font-arabic">
                 AI: {latestJournal.feedback}
               </div>
             </div>
           </div>
         ) : (
-          <div className="bg-emerald-50 p-12 rounded-[2.5rem] text-center border-2 border-dashed border-emerald-200">
-            <p className="text-emerald-700 font-arabic text-lg">{t.noJournalYet}</p>
+          <div className="bg-gray-800 p-12 rounded-[2.5rem] text-center border-2 border-dashed border-gray-700">
+            <p className="text-gray-500 font-arabic text-lg">{t.noJournalYet}</p>
           </div>
         )}
       </section>
 
-      <div className="bg-amber-50 p-6 rounded-[2.5rem] flex items-center justify-between border border-amber-100 shadow-sm">
+      <div className="bg-gray-800 p-6 rounded-[2.5rem] flex items-center justify-between border border-gray-700 shadow-sm">
         <div className="flex-1 px-2">
-          <h4 className="font-bold text-amber-900 font-arabic text-lg">{t.needInspiration}</h4>
-          <p className="text-amber-800 text-xs md:text-sm font-arabic">{t.inspirationSub}</p>
+          <h4 className="font-bold text-amber-300 font-arabic text-lg">{t.needInspiration}</h4>
+          <p className="text-amber-400 text-xs md:text-sm font-arabic">{t.inspirationSub}</p>
         </div>
         <button 
           onClick={() => onNavigate('suggestions')}

@@ -22,17 +22,17 @@ export async function getSpiritualRoadmap(
   const langName = language === 'ar' ? 'Arabic' : 'English';
   
   const prompt = `Generate a detailed spiritual roadmap for a Muslim during Ramadan performing these activities: ${activityIds.join(", ")}.
-  
-  For EACH activity, provide:
-  1. A title.
-  2. 2-3 deep spiritual intentions. For each intention, provide a FULL, AUTHENTIC Hadith (narrated text) that supports it.
-  3. One specific Dhikr (remembrance) relevant to the activity and its spiritual virtue.
-  4. A suggested listening/learning topic.
-  
-  Also provide a "overallAdvice" - a warm, inspiring 2-sentence spiritual summary.
-  
-  IMPORTANT: Return the content entirely in ${langName}. 
-  Ensure the Hadiths are detailed and cited (e.g., Bukhari, Muslim).`;
+
+For EACH activity, provide:
+1. A title.
+2. 2-3 deep spiritual intentions. For each intention, provide a FULL, AUTHENTIC Hadith (narrated text) that supports it.
+3. One specific Dhikr (remembrance) relevant to the activity and its spiritual virtue.
+4. A suggested listening/learning topic.
+
+Also provide a "overallAdvice" - a warm, inspiring 2-sentence spiritual summary.
+
+IMPORTANT: Return the content entirely in ${langName}. 
+Ensure the Hadiths are detailed and cited (e.g., Bukhari, Muslim).`;
 
   try {
     const response = await ai.models.generateContent({
@@ -161,9 +161,20 @@ export async function getEncouragement(weakAreas: string[], language: Language):
 }
 
 export async function getVideoSuggestions(weakAreas: string[], language: Language): Promise<VideoSuggestion[]> {
-  const prompt = `Suggest 3 real, popular Islamic YouTube video topics/titles (like from Omar Suleiman, Yasir Qadhi, or popular Arabic scholars) that help with: ${weakAreas.join(", ") || "General Ramadan Growth"}.
-    Provide a title, a short description, and a representative (or example) URL.
-    Language: ${language === 'ar' ? 'Arabic' : 'English'}.`;
+    const prompt = `You are an assistant that finds YouTube videos.
+Your task is to suggest 3 Islamic YouTube videos appropriate for Ramadan.
+ALL videos MUST be real, specific videos from the channel "Fahem.Podcast" (youtube.com/@Fahem.Podcast).
+The user has provided these topics of interest: ${weakAreas.join(", ") || "General Growth"}.
+
+For each video, you MUST return a real, valid, 11-character YouTube Video ID. Do not make up IDs.
+
+Return the response as a JSON array with these exact fields for each video:
+- title: The video title.
+- description: A short summary of the video.
+- videoId: The real, 11-character YouTube Video ID (e.g., "L-f_XvXn-uY"). This is mandatory.
+- topic: The category (e.g., "Quran", "Dua", "Productivity").
+
+The response MUST be in ${language === 'ar' ? 'Arabic' : 'English'}.`;
 
   try {
     const response = await ai.models.generateContent({
@@ -178,16 +189,23 @@ export async function getVideoSuggestions(weakAreas: string[], language: Languag
             properties: {
               title: { type: Type.STRING },
               description: { type: Type.STRING },
-              url: { type: Type.STRING },
+              videoId: { type: Type.STRING },
               topic: { type: Type.STRING }
             },
-            required: ["title", "description", "url", "topic"]
+            required: ["title", "description", "videoId", "topic"]
           }
         }
       }
     });
     const text = response.text || "[]";
-    return JSON.parse(text);
+    const suggestions = JSON.parse(text);
+
+    return suggestions.map((vid: any) => ({
+      ...vid,
+      url: `https://www.youtube.com/watch?v=${vid.videoId}`,
+      thumbnail: `https://img.youtube.com/vi/${vid.videoId}/hqdefault.jpg`
+    }));
+    
   } catch (e) {
     console.error("Error fetching videos:", e);
     return [];
@@ -200,9 +218,7 @@ export async function analyzeJournal(
   checklist: DailyChecklist
 ): Promise<{ points: number; feedback: string; mood: string }> {
   const prompt = `Analyze this Ramadan daily progress:
-    - Reflection: "${content}"
-    - Checklist Data: ${JSON.stringify(checklist)}
-    
+    - Reflection: \"${content}\"\n    - Checklist Data: ${JSON.stringify(checklist)}\n    
     Provide a spiritual score (0-100), a short piece of feedback (warm and encouraging), and a 1-word mood.
     Response language: ${language === 'ar' ? 'Arabic' : 'English'}.`;
 

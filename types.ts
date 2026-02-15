@@ -1,5 +1,6 @@
-
+export type AppView = 'dashboard' | 'suggestions' | 'journal' | 'history' | 'intentions' | 'stats' | 'azkarReader';
 export type Language = 'en' | 'ar';
+export type AzkarCategory = 'morning' | 'evening' | 'sleep';
 
 export type TimeOfDay = 
   | 'beforeFajr' 
@@ -61,8 +62,6 @@ export interface JournalEntry {
   checklist?: DailyChecklist;
 }
 
-export type AppView = 'dashboard' | 'suggestions' | 'journal' | 'history' | 'intentions';
-
 export interface IntentionData {
   text: string;
   hadith: string;
@@ -82,4 +81,10 @@ export interface DynamicActivityRoadmap {
 export interface RoadmapResponse {
   advice: string;
   activities: DynamicActivityRoadmap[];
+}
+
+export interface User {
+    uid: string;
+    displayName: string;
+    photoURL: string;
 }
