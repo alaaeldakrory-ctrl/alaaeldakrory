@@ -1,100 +1,43 @@
-
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from "@google/generative-ai";
 import { 
   ActivitySuggestion, 
   Language, 
   DailyChecklist, 
   VideoSuggestion, 
-  TimeOfDay,
-  RoadmapResponse
+  TimeOfDay
 } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
+const genAI = new GoogleGenerativeAI(API_KEY);
 
-/**
- * Generates a full dynamic spiritual roadmap for a set of activities.
- * Provides deep intentions, full hadiths, and customized dhikr.
- */
-export async function getSpiritualRoadmap(
-  activityIds: string[],
-  language: Language = 'en'
-): Promise<RoadmapResponse | null> {
-  const langName = language === 'ar' ? 'Arabic' : 'English';
+const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+
+const generationConfig = {
+  temperature: 0.9,
+  topK: 1,
+  topP: 1,
+  maxOutputTokens: 8192,
+};
+
+const safetySettings = [
+  { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+];
+
+const callGemini = async (prompt: string, json = true) => {
+  const parts = [{ text: prompt }];
+  const result = await model.generateContent({ contents: [{ parts }], generationConfig, safetySettings });
+  const response = result.response;
+  let text = response.text();
   
-  const prompt = `Generate a detailed spiritual roadmap for a Muslim during Ramadan performing these activities: ${activityIds.join(", ")}.
-
-For EACH activity, provide:
-1. A title.
-2. 2-3 deep spiritual intentions. For each intention, provide a FULL, AUTHENTIC Hadith (narrated text) that supports it.
-3. One specific Dhikr (remembrance) relevant to the activity and its spiritual virtue.
-4. A suggested listening/learning topic.
-
-Also provide a "overallAdvice" - a warm, inspiring 2-sentence spiritual summary.
-
-IMPORTANT: Return the content entirely in ${langName}. 
-Ensure the Hadiths are detailed and cited (e.g., Bukhari, Muslim).`;
-
-  try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            advice: { type: Type.STRING },
-            activities: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  id: { type: Type.STRING },
-                  title: { type: Type.STRING },
-                  intentions: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        text: { type: Type.STRING },
-                        hadith: { type: Type.STRING }
-                      },
-                      required: ["text", "hadith"]
-                    }
-                  },
-                  dhikr: {
-                    type: Type.OBJECT,
-                    properties: {
-                      text: { type: Type.STRING },
-                      virtue: { type: Type.STRING }
-                    },
-                    required: ["text", "virtue"]
-                  },
-                  listening: { type: Type.STRING }
-                },
-                required: ["id", "title", "intentions", "dhikr", "listening"]
-              }
-            }
-          },
-          required: ["advice", "activities"]
-        }
-      }
-    });
-
-    const text = response.text || "null";
-    const data = JSON.parse(text);
-    // Ensure IDs match user selection
-    if (data.activities) {
-      data.activities.forEach((act: any, idx: number) => {
-        act.id = activityIds[idx] || act.id;
-      });
-    }
-    return data;
-  } catch (e) {
-    console.error("Error generating roadmap:", e);
-    return null;
+  if (json) {
+    text = text.replace(/```json\n/g, '').replace(/\n```/g, '');
   }
-}
+
+  return text;
+};
 
 export async function getRamadanSuggestions(
   freeTimeHours: number,
@@ -103,41 +46,48 @@ export async function getRamadanSuggestions(
   weakAreas: string[],
   timeOfDay: TimeOfDay
 ): Promise<ActivitySuggestion[]> {
-  const prompt = `Suggest 3 high-impact spiritual activities for a Muslim during Ramadan given:
-    - Available Free time: ${freeTimeHours} hours
-    - Time of Day: ${timeOfDay}
-    - Weak spiritual areas identified: ${weakAreas.join(", ")}
-    - Interests: ${interests.join(", ")}
-    
-    Return the response in ${language === 'ar' ? 'Arabic' : 'English'}.
-    Ensure the activities are practical, spiritually uplifting, and include a piece of evidence (Hadith or Quranic verse) where possible.`;
+  const prompt = `
+    You are an expert Islamic scholar and a motivational coach specializing in Ramadan.
+
+    **Objective:** Suggest THREE high-impact spiritual activities for a Muslim during Ramadan.
+
+    **User Profile:**
+    - **Language:** ${language === 'ar' ? 'Arabic' : 'English'}
+    - **Time of Day:** ${timeOfDay}
+    - **Available Free Time:** ${freeTimeHours} hours
+    - **Identified Areas for Improvement:** ${weakAreas.join(", ") || 'None'}
+    - **Personal Interests:** ${interests.join(", ") || 'None'}
+
+    **Task:**
+    1.  Analyze the user's profile to understand their needs and constraints.
+    2.  Generate three distinct, practical, and spiritually uplifting activity suggestions tailored to them.
+    3.  For each suggestion, provide a clear title, a concise description, a realistic duration, a relevant category, a priority level, and a piece of evidence (a short, relevant Hadith or Quranic verse).
+    4.  Ensure the total duration of all suggestions does not exceed the user's available free time.
+
+    **Output Format:**
+    Return the response as a valid JSON array. Each object in the array should follow this structure:
+    \`\`\`json
+    [
+      {
+        "title": "Example Title",
+        "description": "A brief, actionable description of the activity.",
+        "durationMinutes": 30,
+        "category": "Spiritual",
+        "priority": "High",
+        "evidence": "Quran 2:183 or a short Hadith."
+      }
+    ]
+    \`\`\`
+
+    **Important Instructions:**
+    - The entire JSON response, including keys and values, MUST be in the user's specified language (${language === 'ar' ? 'Arabic' : 'English'}).
+    - Be creative and empathetic in your suggestions.
+    - Prioritize activities that directly address the user's weak areas.
+  `;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              description: { type: Type.STRING },
-              durationMinutes: { type: Type.NUMBER },
-              category: { type: Type.STRING, description: "Spiritual, Educational, Community, Physical, or Social" },
-              priority: { type: Type.STRING, description: "High, Medium, or Low" },
-              evidence: { type: Type.STRING }
-            },
-            required: ["title", "description", "durationMinutes", "category", "priority"]
-          }
-        }
-      }
-    });
-
-    const text = response.text || "[]";
-    return JSON.parse(text);
+    const response = await callGemini(prompt);
+    return JSON.parse(response);
   } catch (e) {
     console.error("Error fetching suggestions:", e);
     return [];
@@ -145,67 +95,76 @@ export async function getRamadanSuggestions(
 }
 
 export async function getEncouragement(weakAreas: string[], language: Language): Promise<string> {
-  const prompt = `Provide a short, 1-sentence encouraging spiritual reminder for a Muslim in Ramadan. 
-    Focus on ${weakAreas.length > 0 ? `improving in: ${weakAreas.join(", ")}` : "continuing their good deeds"}.
-    Language: ${language === 'ar' ? 'Arabic' : 'English'}. Tone: Loving, brotherly, and motivating.`;
+  const prompt = `
+    **Objective:** Provide a single, short, and powerful sentence of spiritual encouragement for a Muslim in Ramadan.
+
+    **Context:**
+    - The user is looking for a motivational boost.
+    - Their current areas for improvement are: ${weakAreas.join(", ") || 'maintaining consistency'}.
+
+    **Task:**
+    - Compose a one-sentence reminder that is loving, brotherly/sisterly, and highly motivating.
+    - The tone should be gentle and inspiring, not judgmental.
+    - The message should focus on the mercy of Allah and the opportunity for growth.
+
+    **Language:** The response MUST be in ${language === 'ar' ? 'Arabic' : 'English'}.
+
+    **Example (English):** "Every effort you make in Ramadan, big or small, is seen by Allah and weighs heavily on your scales."
+    **Example (Arabic):** "كل جهد تبذله في رمضان، صغيرا كان أم كبيرا، يراه الله ويثقل ميزانك."
+  `;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: prompt,
-    });
-    return response.text?.trim() || "";
+    return await callGemini(prompt, false);
   } catch (e) {
-    return "";
+    console.error("Error fetching encouragement:", e);
+    return "Keep going!";
   }
 }
 
 export async function getVideoSuggestions(weakAreas: string[], language: Language): Promise<VideoSuggestion[]> {
-    const prompt = `You are an assistant that finds YouTube videos.
-Your task is to suggest 3 Islamic YouTube videos appropriate for Ramadan.
-ALL videos MUST be real, specific videos from the channel "Fahem.Podcast" (youtube.com/@Fahem.Podcast).
-The user has provided these topics of interest: ${weakAreas.join(", ") || "General Growth"}.
+  const prompt = `
+    **Objective:** Suggest THREE relevant Islamic YouTube videos for a user during Ramadan based on their interests.
 
-For each video, you MUST return a real, valid, 11-character YouTube Video ID. Do not make up IDs.
+    **Constraint:** All videos MUST be from one of the following YouTube channels:
+    - **Yaqeen Institute:** (youtube.com/@YaqeenInstitute)
+    - **Free Quran Education:** (youtube.com/@FreeQuranEducation)
+    - **OnePath Network:** (youtube.com/@OnePathNetwork)
 
-Return the response as a JSON array with these exact fields for each video:
-- title: The video title.
-- description: A short summary of the video.
-- videoId: The real, 11-character YouTube Video ID (e.g., "L-f_XvXn-uY"). This is mandatory.
-- topic: The category (e.g., "Quran", "Dua", "Productivity").
+    **User Profile:**
+    - **Topics of Interest:** ${weakAreas.join(", ") || "General Islamic Knowledge"}
+    - **Language for Response:** ${language === 'ar' ? 'Arabic' : 'English'}
 
-The response MUST be in ${language === 'ar' ? 'Arabic' : 'English'}.`;
+    **Task:**
+    1.  Identify three specific, real, and relevant videos from the channels listed above that align with the user's topics of interest.
+    2.  For each video, you MUST find its actual 11-character YouTube Video ID.
+    3.  Provide a title, a brief description, the video ID, and the general topic for each video.
+
+    **Output Format:**
+    Return the response as a valid JSON array. Each object must follow this structure:
+    \`\`\`json
+    [
+      {
+        "title": "The Certainty of Death | Shaykh Omar Suleiman",
+        "description": "A powerful reminder about the reality of death and preparing for the hereafter. From Yaqeen Institute.",
+        "videoId": "L-f_XvXn-uY",
+        "topic": "Hereafter"
+      }
+    ]
+    \`\`\`
+
+    **Important Instructions:**
+    - DO NOT make up video IDs. They must be real.
+    - The entire JSON response, including keys and values, must be in the specified language (${language === 'ar' ? 'Arabic' : 'English'}).
+  `;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              description: { type: Type.STRING },
-              videoId: { type: Type.STRING },
-              topic: { type: Type.STRING }
-            },
-            required: ["title", "description", "videoId", "topic"]
-          }
-        }
-      }
-    });
-    const text = response.text || "[]";
-    const suggestions = JSON.parse(text);
-
+    const response = await callGemini(prompt);
+    const suggestions = JSON.parse(response);
     return suggestions.map((vid: any) => ({
       ...vid,
       url: `https://www.youtube.com/watch?v=${vid.videoId}`,
       thumbnail: `https://img.youtube.com/vi/${vid.videoId}/hqdefault.jpg`
     }));
-    
   } catch (e) {
     console.error("Error fetching videos:", e);
     return [];
@@ -217,31 +176,43 @@ export async function analyzeJournal(
   language: Language,
   checklist: DailyChecklist
 ): Promise<{ points: number; feedback: string; mood: string }> {
-  const prompt = `Analyze this Ramadan daily progress:
-    - Reflection: \"${content}\"\n    - Checklist Data: ${JSON.stringify(checklist)}\n    
-    Provide a spiritual score (0-100), a short piece of feedback (warm and encouraging), and a 1-word mood.
-    Response language: ${language === 'ar' ? 'Arabic' : 'English'}.`;
+  const prompt = `
+    **Objective:** Analyze a Muslim's daily journal entry in Ramadan and provide constructive, faith-based feedback.
+
+    **User's Journal Entry:**
+    - **Language:** ${language === 'ar' ? 'Arabic' : 'English'}
+    - **Personal Reflection:** "${content}"
+    - **Daily Checklist Data:** ${JSON.stringify(checklist, null, 2)}
+
+    **Task:**
+    1.  **Assess the Mood:** Based on the reflection and checklist, determine the user's likely mood. Summarize this in a single, expressive word (e.g., "Grateful," "Reflective," "Striving," "Hopeful").
+    2.  **Calculate Spiritual Points:** Assign a score from 0 to 100. The scoring should be holistic:
+        -   **Prayers (Salah):** ~30 points (Congregational prayers are higher).
+        -   **Quran & Adhkar:** ~25 points.
+        -   **Good Deeds (Gaze, Eating, etc.):** ~20 points.
+        -   **Qiyam & Family:** ~15 points.
+        -   **Reflection:** ~10 points (for depth and sincerity).
+        -   **BONUS:** Award bonus points for extra acts of worship or sincere repentance mentioned.
+    3.  **Generate Feedback:** Write a short (2-3 sentences) piece of feedback. It should be warm, personal, and encouraging. Reference a specific good deed from their checklist or a point from their reflection. Always end on a hopeful and motivational note.
+
+    **Output Format:**
+    Return a valid JSON object in the specified language with the following structure:
+    \`\`\`json
+    {
+      "points": 85,
+      "feedback": "Masha'Allah, your consistency with the Quran is beautiful. May Allah illuminate your heart with it. Keep holding onto that rope of Allah, even on tougher days.",
+      "mood": "Reflective"
+    }
+    \`\`\`
+
+    **Important Instructions:**
+    - The entire JSON response, including keys and values, MUST be in the specified language (${language === 'ar' ? 'Arabic' : 'English'}).
+    - The feedback should feel like it's coming from a wise, caring friend or mentor.
+  `;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            points: { type: Type.NUMBER },
-            feedback: { type: Type.STRING },
-            mood: { type: Type.STRING }
-          },
-          required: ["points", "feedback", "mood"]
-        }
-      }
-    });
-
-    const text = response.text || "{}";
-    return JSON.parse(text);
+    const response = await callGemini(prompt);
+    return JSON.parse(response);
   } catch (e) {
     console.error("Error analyzing journal:", e);
     return {

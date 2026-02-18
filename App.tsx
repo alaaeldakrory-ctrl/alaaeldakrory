@@ -2,14 +2,14 @@
 import React, { useState, useEffect } from 'react';
 import { AppView, JournalEntry, Language, User, ActivitySuggestion, AzkarCategory } from './types';
 import { translations } from './translations';
-import Dashboard from './components/Dashboard';
-import Journaler from './components/Journaler';
-import History from './components/History';
-import Intentions from './components/Intentions';
-import Stats from './components/Stats';
-import Suggester from './components/Suggester';
-import Login from './components/Login';
-import AzkarReader from './components/AzkarReader';
+import Dashboard from './src/components/Dashboard';
+import Journaler from './src/components/Journaler';
+import History from './src/components/History';
+import Intentions from './src/components/Intentions';
+import Stats from './src/components/Stats';
+import Suggester from './src/components/Suggester';
+import Login from './src/components/Login';
+import AzkarReader from './src/components/AzkarReader';
 import { onAuth, logout, fetchJournalsFromDb, saveJournalToDb, deleteJournalFromDb } from './services/firebase';
 
 const App: React.FC = () => {
