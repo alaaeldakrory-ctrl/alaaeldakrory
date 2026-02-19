@@ -34,7 +34,7 @@ const App: React.FC = () => {
           photoURL: fbUser.photoURL || ''
         };
         setFirebaseUser(userData);
-        setIsGuest(false); // A real user is not a guest
+        setIsGuest(false);
         const dbJournals = await fetchJournalsFromDb(fbUser.uid);
         setJournals(dbJournals);
       } else {
@@ -56,7 +56,6 @@ const App: React.FC = () => {
     }
   }, [journals, isGuest]);
 
-  // Derived user state - THE SINGLE SOURCE OF TRUTH
   const user = isGuest ? { uid: 'guest', displayName: 'Guest', photoURL: '' } : firebaseUser;
 
   const handleSaveJournal = (entry: JournalEntry) => {
@@ -75,10 +74,7 @@ const App: React.FC = () => {
       setJournals(updatedJournals);
 
       if (user && !isGuest) {
-          const journalToDelete = journals.find(j => j.id === id);
-          if (journalToDelete) {
-            deleteJournalFromDb(user.uid, journalToDelete.ramadanDay);
-          }
+          deleteJournalFromDb(user.uid, id);
       }
   };
   

@@ -1,67 +1,69 @@
+
+export type AppView = 'dashboard' | 'journal' | 'history' | 'stats' | 'intentions' | 'suggestions' | 'azkarReader';
 export type Language = 'en' | 'ar';
+export type AzkarCategory = 'morning' | 'evening' | 'sleep';
 
-export type AzkarCategory = 'morning' | 'evening' | 'sleep' | 'all';
-
-export interface Zikr {
-    id?: number;
-    category?: AzkarCategory;
-    order?: number;
-    arabic?: string;
-    transliteration?: string;
-    translation?: string;
-    repetitions?: number;
-    source?: string;
-    fadl?: string;
-    fadl_ar?: string;
-}
-
-export interface DailyChecklist {
-    fajr: number;
-    dhuhr: number;
-    asr: number;
-    maghrib: number;
-    isha: number;
-    qiyam: number;
-    adhkarMorning: number;
-    adhkarEvening: number;
-    adhkarSleep: number;
-    adhkarAll: number;
-    quran: number;
-    quranDetail: QuranProgress | null;
-    gaze: number;
-    eating: number;
-    family: number;
-}
-
-export interface QuranProgress {
-    fromSurah: number;
-    fromVerse: number;
-    toSurah: number;
-    toVerse: number;
+export interface User {
+  uid: string;
+  displayName: string;
+  photoURL: string;
 }
 
 export interface JournalEntry {
-    id: string;
-    date: string;
-    ramadanDay: number | null;
-    content: string;
-    points: number;
-    feedback: string;
-    mood: string;
-    checklist: DailyChecklist;
+  id: string;
+  date: string;
+  ramadanDay: number | null; 
+  content: string;
+  points: number;
+  feedback: string;
+  mood: string;
+  checklist: DailyChecklist;
 }
 
-export type AppView = 'dashboard' | 'journal' | 'history' | 'stats' | 'intentions' | 'suggestions' | 'azkarReader';
+export interface DailyChecklist {
+  // Prayers: 0 for missed, 7 for home, 10 for mosque
+  fajr: number;
+  dhuhr: number;
+  asr: number;
+  maghrib: number;
+  isha: number;
 
-export interface User {
-    uid: string;
-    displayName: string;
-    photoURL: string;
+  // Quran: 0 for none, 15 for some, 30 for juz
+  quran: number;
+
+  // Azkar: 0 for none, 10 for partial, 20 for full
+  azkar: number;
+}
+
+export interface QuranProgress {
+  fromSurah: number;
+  fromVerse: number;
+  toSurah: number;
+  toVerse: number;
 }
 
 export interface ActivitySuggestion {
+  id: string;
+  title: string;
+  description: string;
+  category: 'Worship' | 'Charity' | 'Knowledge' | 'Wellbeing';
+}
+
+export interface DynamicActivityRoadmap {
     title: string;
-    description: string;
-    points: number;
-    category: string;
+    id: string;
+    intentions: {
+        text: string;
+        hadith: string;
+    }[];
+    dhikr: {
+        text: string;
+        virtue: string;
+    };
+    listening: string;
+}
+
+export interface RoadmapResponse {
+    advice: string;
+    activities: DynamicActivityRoadmap[];
 }

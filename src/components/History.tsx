@@ -1,235 +1,155 @@
 
-import React, { useState } from 'react';
-import { JournalEntry, Language } from '../types';
+import React, { useState, useMemo } from 'react';
+import { JournalEntry, Language, DailyChecklist } from '../types';
 import { translations } from '../translations';
-
-// Data for Quran Surahs and their verse counts
-const SURAHS = [
-    { nameAr: "الفاتحة", nameEn: "Al-Fatihah", verses: 7 },
-    { nameAr: "البقرة", nameEn: "Al-Baqarah", verses: 286 },
-    { nameAr: "آل عمران", nameEn: "Ali 'Imran", verses: 200 },
-    { nameAr: "النساء", nameEn: "An-Nisa", verses: 176 },
-    { nameAr: "المائدة", nameEn: "Al-Ma'idah", verses: 120 },
-    { nameAr: "الأنعام", nameEn: "Al-An'am", verses: 165 },
-    { nameAr: "الأعراف", nameEn: "Al-A'raf", verses: 206 },
-    { nameAr: "الأنفال", nameEn: "Al-Anfal", verses: 75 },
-    { nameAr: "التوبة", nameEn: "At-Tawbah", verses: 129 },
-    { nameAr: "يونس", nameEn: "Yunus", verses: 109 },
-    { nameAr: "هود", nameEn: "Hud", verses: 123 },
-    { nameAr: "يوسف", nameEn: "Yusuf", verses: 111 },
-    { nameAr: "الرعد", nameEn: "Ar-Ra'd", verses: 43 },
-    { nameAr: "إبراهيم", nameEn: "Ibrahim", verses: 52 },
-    { nameAr: "الحجر", nameEn: "Al-Hijr", verses: 99 },
-    { nameAr: "النحل", nameEn: "An-Nahl", verses: 128 },
-    { nameAr: "الإسراء", nameEn: "Al-Isra", verses: 111 },
-    { nameAr: "الكهف", nameEn: "Al-Kahf", verses: 110 },
-    { nameAr: "مريم", nameEn: "Maryam", verses: 98 },
-    { nameAr: "طه", nameEn: "Taha", verses: 135 },
-    { nameAr: "الأنبياء", nameEn: "Al-Anbiya", verses: 112 },
-    { nameAr: "الحج", nameEn: "Al-Hajj", verses: 78 },
-    { nameAr: "المؤمنون", nameEn: "Al-Mu'minun", verses: 118 },
-    { nameAr: "النور", nameEn: "An-Nur", verses: 64 },
-    { nameAr: "الفرقان", nameEn: "Al-Furqan", verses: 77 },
-    { nameAr: "الشعراء", nameEn: "Ash-Shu'ara", verses: 227 },
-    { nameAr: "النمل", nameEn: "An-Naml", verses: 93 },
-    { nameAr: "القصص", nameEn: "Al-Qasas", verses: 88 },
-    { nameAr: "العنكبوت", nameEn: "Al-'Ankabut", verses: 69 },
-    { nameAr: "الروم", nameEn: "Ar-Rum", verses: 60 },
-    { nameAr: "لقمان", nameEn: "Luqman", verses: 34 },
-    { nameAr: "السجدة", nameEn: "As-Sajdah", verses: 30 },
-    { nameAr: "الأحزاب", nameEn: "Al-Ahzab", verses: 73 },
-    { nameAr: "سبأ", nameEn: "Saba", verses: 54 },
-    { nameAr: "فاطر", nameEn: "Fatir", verses: 45 },
-    { nameAr: "يس", nameEn: "Ya-Sin", verses: 83 },
-    { nameAr: "الصافات", nameEn: "As-Saffat", verses: 182 },
-    { nameAr: "ص", nameEn: "Sad", verses: 88 },
-    { nameAr: "الزمر", nameEn: "Az-Zumar", verses: 75 },
-    { nameAr: "غافر", nameEn: "Ghafir", verses: 85 },
-    { nameAr: "فصلت", nameEn: "Fussilat", verses: 54 },
-    { nameAr: "الشورى", nameEn: "Ash-Shura", verses: 53 },
-    { nameAr: "الزخرف", nameEn: "Az-Zukhruf", verses: 89 },
-    { nameAr: "الدخان", nameEn: "Ad-Dukhan", verses: 59 },
-    { nameAr: "الجاثية", nameEn: "Al-Jathiyah", verses: 37 },
-    { nameAr: "الأحقاف", nameEn: "Al-Ahqaf", verses: 35 },
-    { nameAr: "محمد", nameEn: "Muhammad", verses: 38 },
-    { nameAr: "الفتح", nameEn: "Al-Fath", verses: 29 },
-    { nameAr: "الحجرات", nameEn: "Al-Hujurat", verses: 18 },
-    { nameAr: "ق", nameEn: "Qaf", verses: 45 },
-    { nameAr: "الذاريات", nameEn: "Adh-Dhariyat", verses: 60 },
-    { nameAr: "الطور", nameEn: "At-Tur", verses: 49 },
-    { nameAr: "النجم", nameEn: "An-Najm", verses: 62 },
-    { nameAr: "القرار", nameEn: "Al-Qamar", verses: 55 },
-    { nameAr: "الرحمن", nameEn: "Ar-Rahman", verses: 78 },
-    { nameAr: "الواقعة", nameEn: "Al-Waqi'ah", verses: 96 },
-    { nameAr: "الحديد", nameEn: "Al-Hadid", verses: 29 },
-    { nameAr: "المجادلة", nameEn: "Al-Mujadilah", verses: 22 },
-    { nameAr: "الحشر", nameEn: "Al-Hashr", verses: 24 },
-    { nameAr: "الممتحنة", nameEn: "Al-Mumtahanah", verses: 13 },
-    { nameAr: "الصف", nameEn: "As-Saff", verses: 14 },
-    { nameAr: "الجمعة", nameEn: "Al-Jumu'ah", verses: 11 },
-    { nameAr: "المنافقون", nameEn: "Al-Munafiqun", verses: 11 },
-    { nameAr: "التغابن", nameEn: "At-Taghabun", verses: 18 },
-    { nameAr: "الطلاق", nameEn: "At-Talaq", verses: 12 },
-    { nameAr: "التحريم", nameEn: "At-Tahrim", verses: 12 },
-    { nameAr: "الملك", nameEn: "Al-Mulk", verses: 30 },
-    { nameAr: "القلم", nameEn: "Al-Qalam", verses: 52 },
-    { nameAr: "الحاقة", nameEn: "Al-Haqqah", verses: 52 },
-    { nameAr: "المعارج", nameEn: "Al-Ma'arij", verses: 44 },
-    { nameAr: "نوح", nameEn: "Nuh", verses: 28 },
-    { nameAr: "الجن", nameEn: "Al-Jinn", verses: 28 },
-    { nameAr: "المزمل", nameEn: "Al-Muzzammil", verses: 20 },
-    { nameAr: "المدثر", nameEn: "Al-Muddaththir", verses: 56 },
-    { nameAr: "القيامة", nameEn: "Al-Qiyamah", verses: 40 },
-    { nameAr: "الإنسان", nameEn: "Al-Insan", verses: 31 },
-    { nameAr: "المرسلات", nameEn: "Al-Mursalat", verses: 50 },
-    { nameAr: "النبأ", nameEn: "An-Naba", verses: 40 },
-    { nameAr: "النازعات", nameEn: "An-Nazi'at", verses: 46 },
-    { nameAr: "عبس", nameEn: "Abasa", verses: 42 },
-    { nameAr: "التكوير", nameEn: "At-Takwir", verses: 29 },
-    { nameAr: "الانفطار", nameEn: "Al-Infitar", verses: 19 },
-    { nameAr: "المطففين", nameEn: "Al-Mutaffifin", verses: 36 },
-    { nameAr: "الانشقاق", nameEn: "Al-Inshiqaq", verses: 25 },
-    { nameAr: "البروج", nameEn: "Al-Buruj", verses: 22 },
-    { nameAr: "الطارق", nameEn: "At-Tariq", verses: 17 },
-    { nameAr: "الأعلى", nameEn: "Al-A'la", verses: 19 },
-    { nameAr: "الغاشية", nameEn: "Al-Ghashiyah", verses: 26 },
-    { nameAr: "الفجر", nameEn: "Al-Fajr", verses: 30 },
-    { nameAr: "البلد", nameEn: "Al-Balad", verses: 20 },
-    { nameAr: "الشمس", nameEn: "Ash-Shams", verses: 15 },
-    { nameAr: "الليل", nameEn: "Al-Layl", verses: 21 },
-    { nameAr: "الضحى", nameEn: "Ad-Duha", verses: 11 },
-    { nameAr: "الشرح", nameEn: "Ash-Sharh", verses: 8 },
-    { nameAr: "التين", nameEn: "At-Tin", verses: 8 },
-    { nameAr: "العلق", nameEn: "Al-'Alaq", verses: 19 },
-    { nameAr: "القدر", nameEn: "Al-Qadr", verses: 5 },
-    { nameAr: "البينة", nameEn: "Al-Bayyinah", verses: 8 },
-    { nameAr: "الزلزلة", nameEn: "Az-Zalzalah", verses: 8 },
-    { nameAr: "العاديات", nameEn: "Al-'Adiyat", verses: 11 },
-    { nameAr: "القارعة", nameEn: "Al-Qari'ah", verses: 11 },
-    { nameAr: "التكاثر", nameEn: "At-Takathur", verses: 8 },
-    { nameAr: "العصر", nameEn: "Al-'Asr", verses: 3 },
-    { nameAr: "الهمزة", nameEn: "Al-Humazah", verses: 9 },
-    { nameAr: "الفيل", nameEn: "Al-Fil", verses: 5 },
-    { nameAr: "قريش", nameEn: "Quraysh", verses: 4 },
-    { nameAr: "الماعون", nameEn: "Al-Ma'un", verses: 7 },
-    { nameAr: "الكوثر", nameEn: "Al-Kawthar", verses: 3 },
-    { nameAr: "الكافرون", nameEn: "Al-Kafirun", verses: 6 },
-    { nameAr: "النصر", nameEn: "An-Nasr", verses: 3 },
-    { nameAr: "المسد", nameEn: "Al-Masad", verses: 5 },
-    { nameAr: "الإخلاص", nameEn: "Al-Ikhlas", verses: 4 },
-    { nameAr: "الفلق", nameEn: "Al-Falaq", verses: 5 },
-    { nameAr: "الناس", nameEn: "An-Nas", verses: 6 },
-];
 
 interface HistoryProps {
   journals: JournalEntry[];
   lang: Language;
-  onDelete: (ramadanDay: number) => void;
+  onDelete: (id: string) => void;
 }
+
+const WEEK_DAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEK_DAYS_AR = ['إثن', 'ثلث', 'أرب', 'خمس', 'جمع', 'سبت', 'أحد'];
 
 const History: React.FC<HistoryProps> = ({ journals, lang, onDelete }) => {
   const t = translations[lang];
-  const [confirmingDelete, setConfirmingDelete] = useState<number | null>(null);
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedEntry, setSelectedEntry] = useState<JournalEntry | null>(null);
 
-  const handleDelete = (ramadanDay: number) => {
-    onDelete(ramadanDay);
-    setConfirmingDelete(null);
+  const journalsByDate = useMemo(() => {
+    const map = new Map<string, JournalEntry>();
+    journals.forEach(j => {
+      const dateKey = j.date.split('T')[0]; // YYYY-MM-DD
+      map.set(dateKey, j);
+    });
+    return map;
+  }, [journals]);
+
+  const { year, month } = {
+    year: currentDate.getFullYear(),
+    month: currentDate.getMonth(),
   };
 
-  const formatQuranProgress = (journal: JournalEntry) => {
-    if (!journal.checklist || !journal.checklist.quranDetail) return null;
+  const calendarDays = useMemo(() => {
+    const firstDayOfMonth = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
     
-    const { fromSurah: fromSurahIdx, toSurah: toSurahIdx, fromVerse, toVerse } = journal.checklist.quranDetail;
-    
-    // Check if reading was logged
-    if (fromSurahIdx === 0 && toSurahIdx === 0 && fromVerse <= 1 && toVerse <= 1) return null;
+    // Adjust for week starting on Monday (0=Sun, 1=Mon,...)
+    const startOffset = (firstDayOfMonth === 0) ? 6 : firstDayOfMonth - 1;
 
-    const fromSurah = SURAHS[fromSurahIdx];
-    const toSurah = SURAHS[toSurahIdx];
+    const days = [];
+    for (let i = 0; i < startOffset; i++) days.push(null); // padding
+    for (let i = 1; i <= daysInMonth; i++) days.push(new Date(year, month, i));
+    while (days.length % 7 !== 0) days.push(null);
 
-    if (!fromSurah || !toSurah) return null;
+    return days;
+  }, [year, month]);
 
-    const fromSurahName = lang === 'ar' ? fromSurah.nameAr : fromSurah.nameEn;
-    const toSurahName = lang === 'ar' ? toSurah.nameAr : toSurah.nameEn;
+  const changeMonth = (offset: number) => {
+    setCurrentDate(new Date(year, month + offset, 1));
+    setSelectedEntry(null);
+  };
 
-    if (fromSurahIdx === toSurahIdx) {
-        return `${fromSurahName}: ${fromVerse} - ${toVerse}`;
-    }
-
-    return `${t.from || 'From'}: ${fromSurahName} ${fromVerse} ${t.to || 'to'}: ${toSurahName} ${toVerse}`;
+  const handleDayClick = (day: Date | null) => {
+    if (!day) return;
+    const dateKey = day.toISOString().split('T')[0];
+    const entry = journalsByDate.get(dateKey) || null;
+    setSelectedEntry(entry);
   }
-
-  if (journals.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-4">
-        <div className="text-6xl">📜</div>
-        <h3 className="text-xl font-bold text-gray-200">{t.noHistory}</h3>
-        <p className="text-gray-400">{t.noHistorySub}</p>
-      </div>
-    );
-  }
-
-  const sortedJournals = [...journals].sort((a, b) => b.ramadanDay - a.ramadanDay);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <header>
-        <h2 className="text-3xl font-bold text-gray-200 font-arabic">{t.yourJourney}</h2>
+    <div className="space-y-8 animate-in fade-in duration-500 pb-12">
+      {/* Header */}
+      <header className="text-center">
+        <h2 className="text-3xl font-bold text-white font-arabic">{t.yourJourney}</h2>
       </header>
 
-      <div className={`relative space-y-8 ${lang === 'ar' ? 'mr-5' : 'ml-5'} before:absolute before:inset-0 ${lang === 'ar' ? 'before:mr-5' : 'before:ml-5'} before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-600 before:to-transparent`}>
-        {sortedJournals.map((journal) => {
-          const quranProgressText = formatQuranProgress(journal);
-          return (
-            <div key={journal.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group">
-              <div className={`flex items-center justify-center w-10 h-10 rounded-full border border-gray-700 bg-gray-800 text-yellow-400 shadow-sm shrink-0 md:order-1 ${lang === 'ar' ? 'md:group-odd:translate-x-1/2 md:group-even:-translate-x-1/2' : 'md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2'}`}>
-                🌙
-              </div>
-              
-              <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] bg-gray-900 p-6 rounded-3xl shadow-sm border border-gray-700 transition-all hover:shadow-md relative">
-                {confirmingDelete === journal.ramadanDay ? (
-                  <div className="absolute inset-0 bg-gray-900/80 backdrop-blur-sm flex flex-col items-center justify-center space-y-4 z-10 rounded-3xl">
-                    <p className="text-white font-bold">{t.confirmDelete}</p>
-                    <div className="flex space-x-4">
-                      <button onClick={() => handleDelete(journal.ramadanDay)} className="px-4 py-2 bg-red-600 text-white rounded-lg">{t.delete}</button>
-                      <button onClick={() => setConfirmingDelete(null)} className="px-4 py-2 bg-gray-700 text-white rounded-lg">{t.cancel}</button>
-                    </div>
-                  </div>
-                ) : null}
-                <div className="flex justify-between items-start mb-2">
-                  <time className="font-bold text-gray-200 text-sm font-arabic">
-                    {t.dayOfRamadan.replace('{day}', journal.ramadanDay.toString())}
-                  </time>
-                  <button onClick={() => setConfirmingDelete(journal.ramadanDay)} className="text-gray-500 hover:text-red-500 text-xs">🗑️</button>
-                </div>
-                 <span className="absolute top-4 right-4 text-yellow-300 font-bold bg-gray-800 px-2 py-0.5 rounded text-[10px] font-arabic">
-                    {journal.points.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {t.points}
-                  </span>
-                <div className="text-gray-400 text-sm line-clamp-2 mb-3 font-arabic">
-                  {journal.content}
-                </div>
+      {/* Calendar View */}
+      <div className="bg-gray-800/50 p-6 rounded-2xl border border-gray-700/50">
+        {/* Month Navigation */}
+        <div className="flex items-center justify-between mb-4">
+          <button onClick={() => changeMonth(-1)} className="p-2 rounded-full hover:bg-gray-700 transition-colors">{'<'}</button>
+          <h3 className="text-white font-bold text-lg font-arabic">
+            {new Date(year, month).toLocaleString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-US', { month: 'long', year: 'numeric' })}
+          </h3>
+          <button onClick={() => changeMonth(1)} className="p-2 rounded-full hover:bg-gray-700 transition-colors">{'>'}</button>
+        </div>
 
-                <div className="mt-4 pt-4 border-t border-gray-800">
-                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider font-arabic">{t.quranWerd}</h4>
-                    {quranProgressText ? (
-                        <p className="text-gray-300 text-sm mt-1 font-arabic">
-                            {quranProgressText}
-                        </p>
-                    ) : (
-                        <p className="text-red-500 text-sm mt-1 font-arabic">
-                            {t.missedWerd}
-                        </p>
-                    )}
-                </div>
+        {/* Calendar Grid */}
+        <div className="grid grid-cols-7 gap-2 text-center">
+          {(lang === 'en' ? WEEK_DAYS_EN : WEEK_DAYS_AR).map(day => (
+            <div key={day} className="text-xs font-bold text-gray-500 uppercase">{day}</div>
+          ))}
+          {calendarDays.map((day, index) => {
+            if (!day) return <div key={`pad-${index}`} />;
+            const dateKey = day.toISOString().split('T')[0];
+            const entry = journalsByDate.get(dateKey);
+            const score = entry?.points || 0;
+            const isPerfectDay = score === 100;
+            const isSelected = selectedEntry?.date.split('T')[0] === dateKey;
 
-                <div className="text-gray-300 text-xs italic bg-gray-800 p-3 rounded-xl border border-gray-700/50 mt-4 font-arabic">
-                  {journal.feedback}
-                </div>
-              </div>
-            </div>
-          )}
-        )}
+            let bgColor = 'bg-gray-900/50';
+            let textColor = 'text-gray-300';
+            let borderColor = 'border-transparent';
+
+            if (entry) {
+                const opacity = Math.max(20, (score / 100) * 100); // min 20% opacity
+                bgColor = `bg-teal-500/${opacity}`;
+                borderColor = isSelected ? 'border-white' : 'border-teal-500/50';
+            }
+            if (isPerfectDay) {
+                bgColor = 'bg-green-400';
+                textColor = 'text-gray-900';
+                borderColor = isSelected ? 'border-white' : 'border-green-300';
+            }
+
+            return (
+              <button 
+                key={dateKey}
+                onClick={() => handleDayClick(day)}
+                className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-all ${bgColor} ${textColor} ${borderColor} hover:scale-110`}>
+                {day.getDate()}
+              </button>
+            )
+          })}
+        </div>
       </div>
+
+      {/* Selected Entry Details */}
+      {selectedEntry && (
+        <div className="bg-gray-800/50 p-6 rounded-2xl border border-gray-700/50 animate-in fade-in duration-300">
+           <div className="flex justify-between items-center mb-4">
+                <div>
+                    <h3 className="font-bold text-white text-lg">{new Date(selectedEntry.date).toLocaleDateString(lang, { weekday: 'long', day: 'numeric' })}</h3>
+                    <p className="font-bold text-green-400">{selectedEntry.points} {t.points}</p>
+                </div>
+                <button onClick={() => onDelete(selectedEntry.id)} className="text-gray-500 hover:text-red-500 p-2 text-xs">🗑️ {t.delete}</button>
+           </div>
+           <div className="space-y-2 text-sm">
+                {Object.keys(selectedEntry.checklist).map(key => {
+                    const deed = key as keyof DailyChecklist;
+                    const value = selectedEntry.checklist[deed];
+                    let text = `${deed}: ${value}`;
+
+                    if(deed.includes('fajr') || deed.includes('dhuhr') || deed.includes('asr') || deed.includes('maghrib') || deed.includes('isha')) {
+                        text = `${t.prayers[deed as keyof typeof t.prayers]}: ${value === 10 ? t.prayerMosque : value === 7 ? t.prayerHome : t.prayerMissed}`;
+                    } else if (deed === 'quran') {
+                        text = `${t.quranSection}: ${value === 30 ? t.quranJuz : value === 15 ? t.quranSome : t.quranNone}`;
+                    } else if (deed === 'azkar') {
+                        text = `${t.azkarSection}: ${value === 20 ? t.azkarComplete : value === 10 ? t.azkarPartial : t.azkarNone}`;
+                    }
+
+                    return (
+                        <p key={deed} className="flex justify-between items-center p-2 bg-gray-900/50 rounded-md">
+                           <span className="text-gray-300 font-arabic">{text.split(':')[0]}</span> 
+                           <span className="font-bold text-white">{text.split(':')[1]}</span> 
+                        </p>
+                    )
+                })}
+           </div>
+        </div>
+      )}
     </div>
   );
 };

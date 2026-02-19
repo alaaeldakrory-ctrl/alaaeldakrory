@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { AppView, JournalEntry, Language, User, ActivitySuggestion, AzkarCategory } from './types';
+import { AppView, JournalEntry, Language, User, ActivitySuggestion } from './types';
 import { translations } from './translations';
 import Dashboard from './src/components/Dashboard';
 import Journaler from './src/components/Journaler';
@@ -9,7 +9,6 @@ import Intentions from './src/components/Intentions';
 import Stats from './src/components/Stats';
 import Suggester from './src/components/Suggester';
 import Login from './src/components/Login';
-import AzkarReader from './src/components/AzkarReader';
 import { onAuth, logout, fetchJournalsFromDb, saveJournalToDb, deleteJournalFromDb } from './services/firebase';
 
 const App: React.FC = () => {
@@ -17,11 +16,9 @@ const App: React.FC = () => {
   const [journals, setJournals] = useState<JournalEntry[]>([]);
   const [suggestions, setSuggestions] = useState<ActivitySuggestion[]>([]);
   const [lang, setLang] = useState<Language>('ar');
-  const [user, setUser] = useState<User | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
-  const [azkarCategory, setAzkarCategory] = useState<AzkarCategory | null>(null);
-
 
   const t = translations[lang];
 
@@ -29,21 +26,19 @@ const App: React.FC = () => {
     const savedLang = localStorage.getItem('ramadan_lang');
     if (savedLang) setLang(savedLang as Language);
 
-    const unsubscribe = onAuth(async (firebaseUser) => {
-      if (firebaseUser) {
+    const unsubscribe = onAuth(async (fbUser) => {
+      if (fbUser) {
         const userData: User = {
-          uid: firebaseUser.uid,
-          displayName: firebaseUser.displayName || 'User',
-          photoURL: firebaseUser.photoURL || ''
+          uid: fbUser.uid,
+          displayName: fbUser.displayName || 'User',
+          photoURL: fbUser.photoURL || ''
         };
-        setUser(userData);
+        setFirebaseUser(userData);
         setIsGuest(false);
-        const dbJournals = await fetchJournalsFromDb(firebaseUser.uid);
+        const dbJournals = await fetchJournalsFromDb(fbUser.uid);
         setJournals(dbJournals);
       } else {
-        setUser(null);
-        const guestJournals = localStorage.getItem('ramadan_guest_journals');
-        setJournals(guestJournals ? JSON.parse(guestJournals) : []);
+        setFirebaseUser(null);
       }
       setLoading(false);
     });
@@ -61,10 +56,12 @@ const App: React.FC = () => {
     }
   }, [journals, isGuest]);
 
+  const user = isGuest ? { uid: 'guest', displayName: 'Guest', photoURL: '' } : firebaseUser;
+
   const handleSaveJournal = (entry: JournalEntry) => {
-    const updatedJournals = [entry, ...journals.filter(j => j.ramadanDay !== entry.ramadanDay)]
-      .sort((a, b) => b.ramadanDay - a.ramadanDay);
-    
+    const updatedJournals = [entry, ...journals.filter(j => j.id !== entry.id)]
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
     setJournals(updatedJournals);
     
     if (user && !isGuest) {
@@ -72,28 +69,32 @@ const App: React.FC = () => {
     }
   };
 
-  const handleDeleteJournal = (ramadanDay: number) => {
-    const updatedJournals = journals.filter(j => j.ramadanDay !== ramadanDay);
-    setJournals(updatedJournals);
+  const handleDeleteJournal = (id: string) => {
+      const updatedJournals = journals.filter(j => j.id !== id);
+      setJournals(updatedJournals);
 
-    if (user && !isGuest) {
-      deleteJournalFromDb(user.uid, ramadanDay);
-    }
+      if (user && !isGuest) {
+          const journalToDelete = journals.find(j => j.id === id);
+          if (journalToDelete) {
+            deleteJournalFromDb(user.uid, journalToDelete.ramadanDay);
+          }
+      }
   };
   
   const handleLogin = () => {
-    // onAuth will handle user state change
     setLoading(true);
   };
 
   const handleContinueAsGuest = () => {
     setIsGuest(true);
-    setUser({ uid: 'guest', displayName: 'Guest', photoURL: '' });
+    const guestJournals = localStorage.getItem('ramadan_guest_journals');
+    setJournals(guestJournals ? JSON.parse(guestJournals) : []);
   };
 
   const handleLogout = async () => {
-    await logout();
-    setUser(null);
+    if (!isGuest) {
+        await logout();
+    }
     setIsGuest(false);
     setJournals([]);
     setActiveView('dashboard');
@@ -104,18 +105,6 @@ const App: React.FC = () => {
   };
 
   const toggleLang = () => setLang(prev => prev === 'en' ? 'ar' : 'en');
-
-  const startAzkar = (category: AzkarCategory) => {
-    setAzkarCategory(category);
-    setActiveView('azkarReader');
-  };
-
-  const handleAzkarComplete = (points: number) => {
-    console.log(`User earned ${points} points.`); // We can add more logic later
-    alert(`Masha'Allah! You have earned ${points} points for completing your Azkar.`);
-    setActiveView('journal');
-    setAzkarCategory(null);
-  };
 
   if (loading) {
     return <div className="min-h-screen bg-gray-900 flex items-center justify-center text-white">Loading...</div>;
@@ -130,7 +119,7 @@ const App: React.FC = () => {
       case 'dashboard':
         return <Dashboard journals={journals} onNavigate={setActiveView} lang={lang} />;
       case 'journal':
-        return <Journaler onSave={handleSaveJournal} onNavigate={setActiveView} lang={lang} journals={journals} startAzkar={startAzkar} />;
+        return <Journaler onSave={handleSaveJournal} onNavigate={setActiveView} lang={lang} journals={journals} />;
       case 'history':
         return <History journals={journals} lang={lang} onDelete={handleDeleteJournal} />;
       case 'stats':
@@ -139,11 +128,6 @@ const App: React.FC = () => {
         return <Intentions lang={lang} />;
       case 'suggestions':
         return <Suggester onSuggestionsFound={handleSuggestionsFound} suggestions={suggestions} lang={lang} journals={journals} />;
-      case 'azkarReader':
-        if (azkarCategory) {
-          return <AzkarReader lang={lang} category={azkarCategory} onComplete={handleAzkarComplete} />;
-        }
-        return <Journaler onSave={handleSaveJournal} onNavigate={setActiveView} lang={lang} journals={journals} startAzkar={startAzkar} />; // Fallback
       default:
         return <Dashboard journals={journals} onNavigate={setActiveView} lang={lang} />;
     }
@@ -151,7 +135,6 @@ const App: React.FC = () => {
 
   return (
     <div className={`min-h-screen pb-20 md:pb-0 ${lang === 'ar' ? 'md:pr-20' : 'md:pl-20'} bg-gray-900 text-gray-200 ${lang === 'ar' ? 'text-right' : 'text-left'}`} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      {activeView !== 'azkarReader' && (
       <header className="bg-gray-800 border-b border-gray-700 p-4 flex justify-between items-center shadow-lg sticky top-0 z-50">
         <div className="flex items-center space-x-2 space-x-reverse">
           <span className="text-2xl">🌙</span>
@@ -170,36 +153,33 @@ const App: React.FC = () => {
           </button>
         </div>
       </header>
-      )}
 
       <main className="max-w-4xl mx-auto p-4 md:p-8">
         {renderView()}
       </main>
       
-      {activeView !== 'azkarReader' && (
-        <>
-          <nav className="fixed bottom-0 left-0 right-0 bg-gray-800 border-t border-gray-700 flex justify-around p-3 md:hidden z-50">
-            <NavButton icon="🏠" label={t.navHome} active={activeView === 'dashboard'} onClick={() => setActiveView('dashboard')} />
-            <NavButton icon="✨" label={t.navIntentions} active={activeView === 'intentions'} onClick={() => setActiveView('intentions')} />
-            <NavButton icon="💡" label={t.navSuggester} active={activeView === 'suggestions'} onClick={() => setActiveView('suggestions')} />
-            <NavButton icon="📝" label={t.navJournal} active={activeView === 'journal'} onClick={() => setActiveView('journal')} />
-            <NavButton icon="📜" label={t.navHistory} active={activeView === 'history'} onClick={() => setActiveView('history')} />
-            <NavButton icon="📊" label={t.navStats} active={activeView === 'stats'} onClick={() => setActiveView('stats')} />
-          </nav>
+      <>
+        <nav className="fixed bottom-0 left-0 right-0 bg-gray-800 border-t border-gray-700 flex justify-around p-3 md:hidden z-50">
+          <NavButton icon="🏠" label={t.navHome} active={activeView === 'dashboard'} onClick={() => setActiveView('dashboard')} />
+          <NavButton icon="✨" label={t.navIntentions} active={activeView === 'intentions'} onClick={() => setActiveView('intentions')} />
+          <NavButton icon="💡" label={t.navSuggester} active={activeView === 'suggestions'} onClick={() => setActiveView('suggestions')} />
+          <NavButton icon="📝" label={t.navJournal} active={activeView === 'journal'} onClick={() => setActiveView('journal')} />
+          <NavButton icon="📜" label={t.navHistory} active={activeView === 'history'} onClick={() => setActiveView('history')} />
+          <NavButton icon="📊" label={t.navStats} active={activeView === 'stats'} onClick={() => setActiveView('stats')} />
+        </nav>
 
-          <nav className={`hidden md:flex fixed top-0 bottom-0 w-20 bg-gray-800 border-r border-gray-700 flex-col items-center py-8 space-y-6 z-40 ${lang === 'ar' ? 'right-0 border-r-0 border-l' : 'left-0'}`}>
-            <SideNavButton icon="🏠" label={t.navHome} active={activeView === 'dashboard'} onClick={() => setActiveView('dashboard')} />
-            <SideNavButton icon="✨" label={t.navIntentions} active={activeView === 'intentions'} onClick={() => setActiveView('intentions')} />
-            <SideNavButton icon="💡" label={t.navSuggester} active={activeView === 'suggestions'} onClick={() => setActiveView('suggestions')} />
-            <SideNavButton icon="📝" label={t.navJournal} active={activeView === 'journal'} onClick={() => setActiveView('journal')} />
-            <SideNavButton icon="📜" label={t.navHistory} active={activeView === 'history'} onClick={() => setActiveView('history')} />
-            <SideNavButton icon="📊" label={t.navStats} active={activeView === 'stats'} onClick={() => setActiveView('stats')} />
-            <div className="mt-auto">
-             {user.photoURL && <img src={user.photoURL} alt="user" className="w-12 h-12 rounded-full"/>}
-            </div>
-          </nav>
-        </>
-      )}
+        <nav className={`hidden md:flex fixed top-0 bottom-0 w-20 bg-gray-800 border-r border-gray-700 flex-col items-center py-8 space-y-6 z-40 ${lang === 'ar' ? 'right-0 border-r-0 border-l' : 'left-0'}`}>
+          <SideNavButton icon="🏠" label={t.navHome} active={activeView === 'dashboard'} onClick={() => setActiveView('dashboard')} />
+          <SideNavButton icon="✨" label={t.navIntentions} active={activeView === 'intentions'} onClick={() => setActiveView('intentions')} />
+          <SideNavButton icon="💡" label={t.navSuggester} active={activeView === 'suggestions'} onClick={() => setActiveView('suggestions')} />
+          <SideNavButton icon="📝" label={t.navJournal} active={activeView === 'journal'} onClick={() => setActiveView('journal')} />
+          <SideNavButton icon="📜" label={t.navHistory} active={activeView === 'history'} onClick={() => setActiveView('history')} />
+          <SideNavButton icon="📊" label={t.navStats} active={activeView === 'stats'} onClick={() => setActiveView('stats')} />
+          <div className="mt-auto">
+           {user.photoURL && <img src={user.photoURL} alt="user" className="w-12 h-12 rounded-full"/>}
+          </div>
+        </nav>
+      </>
     </div>
   );
 };

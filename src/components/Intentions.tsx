@@ -13,9 +13,9 @@ const ACTIVITIES = [
   { id: 'sleeping', icon: '😴' },
   { id: 'working', icon: '💼' },
   { id: 'cleaning', icon: '🧹' },
-  { id: 'Driving', icon: '😊' },
+  { id: 'driving', icon: '🚗' },
   { id: 'cooking', icon: '👨‍🍳' },
-  { id: 'commuting', icon: '🚗' },
+  { id: 'commuting', icon: '🚌' },
   { id: 'exercise', icon: '🏃' },
   { id: 'playingKids', icon: '🧸' },
   { id: 'helpingFriend', icon: '🤝' },
@@ -113,7 +113,7 @@ const Intentions: React.FC<IntentionsProps> = ({ lang }) => {
                       </h4>
                       <div className="space-y-6">
                         {act.intentions.map((intent, idx) => (
-                          <div key={idx} className="bg-gray-800 p-5 rounded-3xl border border-gray-700 space-y-3 relative">
+                          <div key={`intent-${idx}`} className="bg-gray-800 p-5 rounded-3xl border border-gray-700 space-y-3 relative">
                             <div className="absolute -top-3 -left-3 bg-emerald-700 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold shadow-sm">
                               {idx + 1}
                             </div>

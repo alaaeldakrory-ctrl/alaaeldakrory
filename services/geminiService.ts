@@ -1,3 +1,4 @@
+
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from "@google/generative-ai";
 import { 
   ActivitySuggestion, 
@@ -5,7 +6,8 @@ import {
   DailyChecklist, 
   VideoSuggestion, 
   TimeOfDay
-} from "../types";
+} from "@/types";
+import { calculateDeedsScore } from "@/utils/scoring";
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 const genAI = new GoogleGenerativeAI(API_KEY);
@@ -172,42 +174,37 @@ export async function getVideoSuggestions(weakAreas: string[], language: Languag
 }
 
 export async function analyzeJournal(
-  content: string,
+  checklist: DailyChecklist,
   language: Language,
-  checklist: DailyChecklist
 ): Promise<{ points: number; feedback: string; mood: string }> {
-  const prompt = `
-    **Objective:** Analyze a Muslim's daily journal entry in Ramadan and provide constructive, faith-based feedback.
+  const points = calculateDeedsScore(checklist);
 
-    **User's Journal Entry:**
+  const prompt = `
+    **Objective:** Analyze a Muslim's daily checklist in Ramadan and provide constructive, faith-based feedback.
+
+    **User's Daily Checklist Data:**
     - **Language:** ${language === 'ar' ? 'Arabic' : 'English'}
-    - **Personal Reflection:** "${content}"
-    - **Daily Checklist Data:** ${JSON.stringify(checklist, null, 2)}
+    - **Checklist:** ${JSON.stringify(checklist, null, 2)}
+    - **Calculated Score:** ${points}
 
     **Task:**
-    1.  **Assess the Mood:** Based on the reflection and checklist, determine the user's likely mood. Summarize this in a single, expressive word (e.g., "Grateful," "Reflective," "Striving," "Hopeful").
-    2.  **Calculate Spiritual Points:** Assign a score from 0 to 100. The scoring should be holistic:
-        -   **Prayers (Salah):** ~30 points (Congregational prayers are higher).
-        -   **Quran & Adhkar:** ~25 points.
-        -   **Good Deeds (Gaze, Eating, etc.):** ~20 points.
-        -   **Qiyam & Family:** ~15 points.
-        -   **Reflection:** ~10 points (for depth and sincerity).
-        -   **BONUS:** Award bonus points for extra acts of worship or sincere repentance mentioned.
-    3.  **Generate Feedback:** Write a short (2-3 sentences) piece of feedback. It should be warm, personal, and encouraging. Reference a specific good deed from their checklist or a point from their reflection. Always end on a hopeful and motivational note.
+    1.  **Assess the Mood:** Based on the checklist and score, infer a likely mood. Summarize this in a single, expressive word (e.g., "Accomplished," "Striving," "Hopeful," "Improving").
+    2.  **Generate Feedback:** Write a short (2-3 sentences) piece of feedback. It should be warm, personal, and encouraging. Reference a specific high-scoring area from their checklist. Always end on a hopeful and motivational note.
 
     **Output Format:**
     Return a valid JSON object in the specified language with the following structure:
     \`\`\`json
     {
-      "points": 85,
-      "feedback": "Masha'Allah, your consistency with the Quran is beautiful. May Allah illuminate your heart with it. Keep holding onto that rope of Allah, even on tougher days.",
-      "mood": "Reflective"
+      "points": ${points},
+      "feedback": "Masha'Allah, your dedication to the prayers at the mosque is a great achievement. May Allah accept every step you took. Keep building on this beautiful foundation!",
+      "mood": "Accomplished"
     }
     \`\`\`
 
     **Important Instructions:**
     - The entire JSON response, including keys and values, MUST be in the specified language (${language === 'ar' ? 'Arabic' : 'English'}).
     - The feedback should feel like it's coming from a wise, caring friend or mentor.
+    - The "points" value in the JSON response MUST be the same as the "Calculated Score" provided above.
   `;
 
   try {
@@ -216,7 +213,7 @@ export async function analyzeJournal(
   } catch (e) {
     console.error("Error analyzing journal:", e);
     return {
-      points: 50,
+      points: points,
       feedback: language === 'ar' ? "تقبل الله طاعتك. استمر في المحاولة!" : "May Allah accept your deeds. Keep striving!",
       mood: language === 'ar' ? "متفائل" : "Optimistic"
     };
